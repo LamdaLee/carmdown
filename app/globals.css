@@ -86,7 +86,26 @@ textarea {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  :root,
+  .dark {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f2f2f2;
+    --ink: #000000;
+    --muted: #444444;
+    --line: #cccccc;
+    --danger: #b3261e;
+    --chart-1: #1f6f62;
+  }
   .no-print {
     display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
   }
 }

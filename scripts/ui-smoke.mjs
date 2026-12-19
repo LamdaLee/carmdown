@@ -66,7 +66,15 @@ function fixtures() {
     glucose_entries: glucose,
     hba1c_entries: [{ id: id(), user_id: USER, measured_on: addDays(start, -3), value_pct: "7.4" }],
     symptom_entries: symptoms,
-    daily_journal: [],
+    daily_journal: [
+      { id: id(), user_id: USER, journal_date: addDays(today, -3), appetite: 2, energy: 3, mood: 3, note: "주사 다음 날 메스꺼워서 저녁을 조금만 먹음", discuss_at_visit: true },
+      { id: id(), user_id: USER, journal_date: addDays(today, -1), appetite: 3, energy: 4, mood: 4, note: "산책 30분", discuss_at_visit: false },
+    ],
+    doctor_questions: [
+      { id: id(), user_id: USER, question: "공복혈당이 80대인데 혈당약 용량을 그대로 먹어도 되나요?", answer: null, answered_on: null },
+      { id: id(), user_id: USER, question: "주사 부위가 가려운데 괜찮나요?", answer: "흔한 반응, 부위를 바꿔 가며 놓기", answered_on: addDays(today, -28) },
+    ],
+    visits: [{ id: id(), user_id: USER, visit_date: addDays(today, -28), hospital: "OO내과", summary: "체중 감소 순조로움. 다음 달 증량 검토.", prescription_changes: "마운자로 5.0mg 유지" }],
   };
 }
 
@@ -127,7 +135,7 @@ const VIEWPORTS = [
   { name: "fold-open", width: 884, height: 1104 },
   { name: "macbook", width: 1440, height: 900 },
 ];
-const PAGES = ["/", "/trends", "/meds", "/journal", "/visits", "/settings"];
+const PAGES = ["/", "/trends", "/meds", "/journal", "/visits", "/report", "/settings"];
 
 const failures = [];
 const browser = await chromium.launch();
@@ -154,6 +162,38 @@ for (const vp of VIEWPORTS) {
   await page.getByRole("radio", { name: "12주" }).click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${vp.name}-trends-glucose.png`, fullPage: true });
+
+  await page.getByRole("radio", { name: "증상", exact: true }).click();
+  await page.getByText("주사 후 며칠째에 증상이 있었나").waitFor();
+  await page.screenshot({ path: `${OUT}/${vp.name}-trends-symptom.png`, fullPage: true });
+
+  // journal: search jumps to the day; timeline shows that day's records
+  await page.goto(BASE + "/journal");
+  await page.getByRole("searchbox").fill("메스꺼");
+  await page.getByText("검색 결과").waitFor();
+  await page.locator("main ul button").first().click();
+  await page.getByText("진료 때 말하기").first().waitFor();
+  await page.screenshot({ path: `${OUT}/${vp.name}-journal-day.png`, fullPage: true });
+
+  // visits: add a question, it appears in the report
+  await page.goto(BASE + "/visits");
+  await page.getByLabel("새 질문").fill("다음 증량은 언제인가요?");
+  await page.getByRole("button", { name: "질문 추가" }).click();
+  await page.getByText("다음 증량은 언제인가요?").waitFor();
+  await page.getByRole("link", { name: /진료용 요약 만들기/ }).click();
+  await page.waitForURL("**/report");
+  await page.getByRole("heading", { name: "7. 물어볼 것" }).waitFor();
+  await page.locator("article").getByText("다음 증량은 언제인가요?").waitFor();
+  await page.waitForTimeout(300);
+  if (vp.name === "macbook") {
+    await page.emulateMedia({ media: "print" });
+    await page.screenshot({ path: `${OUT}/report-print.png`, fullPage: true });
+    const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+    const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+    console.log(`report pdf pages: ${pages}`);
+    if (pages !== 1) failures.push(`report prints on ${pages} A4 pages, expected 1`);
+    await page.emulateMedia({ media: "screen" });
+  }
 
   // morning flow on the home screen, without navigating away
   await page.goto(BASE + "/");

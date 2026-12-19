@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { getSupabase } from "@/lib/supabase";
 import type {
   DailyJournal,
+  DoctorQuestion,
   DosePhase,
   GlucoseEntry,
   Hba1cEntry,
@@ -12,6 +13,7 @@ import type {
   MedicationLog,
   Profile,
   SymptomEntry,
+  Visit,
   WeightEntry,
 } from "@/lib/types";
 import { useToast } from "./ui/toast";
@@ -25,6 +27,8 @@ export interface TableRows {
   hba1c_entries: Hba1cEntry[];
   symptom_entries: SymptomEntry[];
   daily_journal: DailyJournal[];
+  doctor_questions: DoctorQuestion[];
+  visits: Visit[];
 }
 export type TableName = keyof TableRows;
 type RowOf<T extends TableName> = TableRows[T][number];
@@ -38,6 +42,8 @@ const TABLES: { name: TableName; order: string }[] = [
   { name: "hba1c_entries", order: "measured_on" },
   { name: "symptom_entries", order: "occurred_at" },
   { name: "daily_journal", order: "journal_date" },
+  { name: "doctor_questions", order: "created_at" },
+  { name: "visits", order: "visit_date" },
 ];
 
 const EMPTY: TableRows = {
@@ -49,6 +55,8 @@ const EMPTY: TableRows = {
   hba1c_entries: [],
   symptom_entries: [],
   daily_journal: [],
+  doctor_questions: [],
+  visits: [],
 };
 
 // Postgres numerics arrive as strings; coerce the numeric columns we compute with.

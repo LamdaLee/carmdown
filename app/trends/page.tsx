@@ -20,7 +20,7 @@ import { useData } from "@/components/data-provider";
 import { Banner, Button, Card, Empty, Field, Input, SectionTitle, Segmented } from "@/components/ui";
 import { useStats } from "@/components/use-stats";
 import { addDays, dayKey, dayNumber, formatDateTime, formatShortDay, keyFromDayNumber } from "@/lib/dates";
-import { dailyWeights, fatMassKg, movingAverage7, muscleMassKg, phaseChanges } from "@/lib/metrics";
+import { dailyWeights, fatMassKg, movingAverage7, muscleMassKg, phaseChanges, symptomsByInjectionDay } from "@/lib/metrics";
 import { symptomLabel, type GlucoseContext } from "@/lib/types";
 import { firstError, hba1cSchema } from "@/lib/validation";
 
@@ -353,30 +353,89 @@ function GlucoseTrend({ range }: { range: Range }) {
 
 // ----------------------------------------------------------------- symptom
 function SymptomTrend() {
-  const { symptom_entries } = useData();
+  const { symptom_entries, medication_logs, medications } = useData();
   const { today } = useStats();
   const from = addDays(today, -27);
   const counts = new Map<string, number>();
   for (const s of symptom_entries) if (dayKey(s.occurred_at) >= from) counts.set(s.symptom, (counts.get(s.symptom) ?? 0) + 1);
   const data = [...counts.entries()].map(([k, n]) => ({ name: symptomLabel(k), n })).sort((a, b) => b.n - a.n);
 
+  const injectionMeds = new Set(medications.filter((m) => m.is_glp1 || m.kind === "injection").map((m) => m.id));
+  const injections = medication_logs
+    .filter((l) => injectionMeds.has(l.medication_id) && l.taken_at && l.status !== "skipped")
+    .map((l) => l.taken_at!);
+  const table = symptomsByInjectionDay(symptom_entries, injections);
+  const max = Math.max(1, ...table.flatMap((r) => r.byDay));
+  const dayTotals = [0, 1, 2, 3, 4, 5, 6].map((d) => table.reduce((a, r) => a + r.byDay[d], 0));
+
   return (
-    <Card>
-      <SectionTitle>최근 4주 증상 횟수</SectionTitle>
-      {data.length === 0 ? (
-        <Empty>최근 4주 동안 기록한 증상이 없어요.</Empty>
-      ) : (
-        <div style={{ height: Math.max(160, data.length * 44) }} role="img" aria-label="증상별 발생 횟수 막대 그래프">
-          <ResponsiveContainer>
-            <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
-              <XAxis type="number" allowDecimals={false} stroke="var(--muted)" tick={{ fontSize: 13 }} />
-              <YAxis type="category" dataKey="name" width={110} stroke="var(--muted)" tick={{ fontSize: 14 }} />
-              <Bar dataKey="n" fill="var(--chart-1)" radius={[0, 6, 6, 0]} isAnimationActive={false} label={{ position: "right", fill: "var(--ink)", fontSize: 14 }} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-      <p className="text-sm text-muted mt-2">주사 후 며칠째에 증상이 몰리는지 보는 표는 2단계에서 추가돼요.</p>
-    </Card>
+    <div className="space-y-4">
+      <Card>
+        <SectionTitle>최근 4주 증상 횟수</SectionTitle>
+        {data.length === 0 ? (
+          <Empty>최근 4주 동안 기록한 증상이 없어요.</Empty>
+        ) : (
+          <div style={{ height: Math.max(160, data.length * 44) }} role="img" aria-label="증상별 발생 횟수 막대 그래프">
+            <ResponsiveContainer>
+              <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
+                <XAxis type="number" allowDecimals={false} stroke="var(--muted)" tick={{ fontSize: 13 }} />
+                <YAxis type="category" dataKey="name" width={110} stroke="var(--muted)" tick={{ fontSize: 14 }} />
+                <Bar dataKey="n" fill="var(--chart-1)" radius={[0, 6, 6, 0]} isAnimationActive={false} label={{ position: "right", fill: "var(--ink)", fontSize: 14 }} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <SectionTitle>주사 후 며칠째에 증상이 있었나</SectionTitle>
+        {injections.length === 0 ? (
+          <Empty>주사 기록이 있어야 볼 수 있어요. 오늘 화면에서 주사를 체크하면 쌓여요.</Empty>
+        ) : table.length === 0 ? (
+          <Empty>주사 후 6일 안에 기록한 증상이 없어요.</Empty>
+        ) : (
+          <div className="overflow-x-auto -mx-1">
+            <table className="w-full text-center num border-separate border-spacing-0.5 sm:border-spacing-1">
+              <caption className="caption-bottom text-sm text-muted text-left pt-1">숫자 = 주사 후 며칠째 (0 = 주사한 날)</caption>
+              <thead className="text-sm text-muted">
+                <tr>
+                  <th className="text-left font-semibold">증상</th>
+                  {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                    <th key={d} className="font-semibold">
+                      {d}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {table.map((r) => (
+                  <tr key={r.symptom}>
+                    <th scope="row" className="text-left font-semibold pr-1 text-sm sm:text-base">
+                      {symptomLabel(r.symptom)}
+                    </th>
+                    {r.byDay.map((n, d) => (
+                      <td
+                        key={d}
+                        className="rounded-lg h-10 min-w-7 font-semibold"
+                        style={{ background: n ? `color-mix(in srgb, var(--chart-1) ${Math.round(15 + (n / max) * 70)}%, transparent)` : "var(--surface-2)" }}
+                      >
+                        {n || ""}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr className="text-sm text-muted">
+                  <th scope="row" className="text-left font-semibold">합계</th>
+                  {dayTotals.map((n, d) => (
+                    <td key={d}>{n}</td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-sm text-muted mt-2">전체 기록 기준. 주사한 날 = 0일째, 직전 주사로부터 6일 안의 증상만 셉니다.</p>
+      </Card>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { alertsForDay, GLUCOSE_CHECK_SYMPTOMS, type Alert } from "@/lib/alerts";
-import { dayKey, fromLocalInput, hourOf, todayKey, toLocalInput } from "@/lib/dates";
+import { dayKey, formatDayLabel, fromLocalInput, hourOf, todayKey, toLocalInput } from "@/lib/dates";
 import {
   BASE_SYMPTOMS,
   CONDITION_LABEL,
@@ -302,10 +302,10 @@ function Scale({ label, value, onChange }: { label: string; value: number | null
   );
 }
 
-export function MemoSheet({ open, onClose }: SheetProps) {
+export function MemoSheet({ open, onClose, date }: SheetProps & { date?: string }) {
   const { daily_journal, upsert } = useData();
   const toast = useToast();
-  const today = todayKey();
+  const today = date ?? todayKey();
   const existing = daily_journal.find((j) => j.journal_date === today);
   const [appetite, setAppetite] = useState<number | null>(existing?.appetite ?? null);
   const [energy, setEnergy] = useState<number | null>(existing?.energy ?? null);
@@ -321,11 +321,11 @@ export function MemoSheet({ open, onClose }: SheetProps) {
       { journal_date: today, appetite, energy, mood, note: note.trim() || null, discuss_at_visit: discuss },
       "user_id,journal_date",
     );
-    if (row) toast.show({ text: "오늘 메모를 저장했어요" });
+    if (row) toast.show({ text: "메모를 저장했어요" });
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="오늘 메모">
+    <Sheet open={open} onClose={onClose} title={date && date !== todayKey() ? `${formatDayLabel(date)} 메모` : "오늘 메모"}>
       <form onSubmit={save} className="space-y-4">
         <Scale label="식욕" value={appetite} onChange={setAppetite} />
         <Scale label="에너지" value={energy} onChange={setEnergy} />

@@ -8,6 +8,8 @@ export type EntryKind = "weight" | "glucose" | "symptom" | "memo";
 export interface GlucoseInit {
   context?: GlucoseContext;
   linkedSymptomId?: string | null;
+  /** memo sheet: which journal day to edit (default today) */
+  date?: string;
 }
 
 interface EntryState {
@@ -36,7 +38,7 @@ export function EntryProvider({ children }: { children: React.ReactNode }) {
       <WeightSheet key={`w${state.nonce}`} open={state.kind === "weight"} onClose={close} />
       <GlucoseSheet key={`g${state.nonce}`} open={state.kind === "glucose"} onClose={close} init={state.glucose} />
       <SymptomSheet key={`s${state.nonce}`} open={state.kind === "symptom"} onClose={close} onMeasureGlucose={(id) => open("glucose", { context: "symptom", linkedSymptomId: id })} />
-      <MemoSheet key={`m${state.nonce}`} open={state.kind === "memo"} onClose={close} />
+      <MemoSheet key={`m${state.nonce}`} open={state.kind === "memo"} onClose={close} date={state.glucose?.date} />
     </EntryContext.Provider>
   );
 }

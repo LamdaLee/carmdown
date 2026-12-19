@@ -3,6 +3,7 @@
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/app-shell";
+import { AdherenceCalendar } from "@/components/meds/adherence-calendar";
 import { useData } from "@/components/data-provider";
 import { Banner, Button, Card, cn, Empty, Field, Input, SectionTitle, Segmented, Select, Sheet, Textarea } from "@/components/ui";
 import { addDays, formatDayLabel, todayKey } from "@/lib/dates";
@@ -36,6 +37,8 @@ export default function MedsPage() {
         {active.map((m) => (
           <MedCard key={m.id} med={m} onEdit={() => setEditing(m)} />
         ))}
+
+        {active.length > 0 && <AdherenceCalendar />}
 
         {stopped.length > 0 && (
           <Card>

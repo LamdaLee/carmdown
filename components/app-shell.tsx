@@ -19,7 +19,9 @@ const NAV = [
 ];
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  if (href === "/") return pathname === "/";
+  if (href === "/visits" && pathname.startsWith("/report")) return true;
+  return pathname.startsWith(href);
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
