@@ -1,11 +1,11 @@
 "use client";
 
-import { BookOpen, ClipboardList, Home, LineChart, Pill, Settings } from "lucide-react";
+import { BookOpen, ClipboardList, CloudOff, Home, LineChart, Pill, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { AuthGate } from "./auth-gate";
-import { DataProvider } from "./data-provider";
+import { DataProvider, useData } from "./data-provider";
 import { EntryProvider } from "./entry/entry-provider";
 import { cn } from "./ui";
 import { ToastProvider } from "./ui/toast";
@@ -74,7 +74,10 @@ function Frame({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex-1 min-w-0">
-        <main className="mx-auto w-full max-w-5xl px-4 sm:px-6 pt-4 pb-28 lg:pb-12 lg:pt-8">{children}</main>
+        <main className="mx-auto w-full max-w-5xl px-4 sm:px-6 pt-4 pb-28 lg:pb-12 lg:pt-8">
+          <SyncStatus />
+          {children}
+        </main>
       </div>
 
       {/* mobile bottom tabs */}
@@ -100,6 +103,26 @@ function Frame({ children }: { children: React.ReactNode }) {
           })}
         </ul>
       </nav>
+    </div>
+  );
+}
+
+/** Offline / unsent-writes notice. Hidden when everything is synced. */
+function SyncStatus() {
+  const { offline, pendingCount, sync } = useData();
+  if (!offline && pendingCount === 0) return null;
+  return (
+    <div role="status" className="no-print mb-3 flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-2.5">
+      <CloudOff className="size-5 shrink-0 text-muted" aria-hidden />
+      <p className="flex-1">
+        {offline ? "인터넷 연결이 없어요." : "보내는 중…"}
+        {pendingCount > 0 && <> 이 기기에 저장된 기록 <b>{pendingCount}개</b>는 연결되면 자동으로 보내요.</>}
+      </p>
+      {offline && pendingCount > 0 && (
+        <button className="min-h-12 px-2 font-semibold text-primary underline underline-offset-4" onClick={() => void sync()}>
+          다시 시도
+        </button>
+      )}
     </div>
   );
 }

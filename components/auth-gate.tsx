@@ -5,15 +5,42 @@ import { useEffect, useState } from "react";
 import { getSupabase, isConfigured } from "@/lib/supabase";
 import { Banner, Button, Card, Field, Input } from "./ui";
 
+const LAST_USER_KEY = "today-body-last-user";
+
+/**
+ * Offline, an expired access token cannot be refreshed and Supabase reports no
+ * session. Fall back to the last account seen on this device so cached data and
+ * the offline queue stay usable; the real session is restored once online.
+ */
+function offlineSession(): Session | null {
+  if (typeof navigator === "undefined" || navigator.onLine) return null;
+  try {
+    const u = JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? "null");
+    return u?.id ? ({ access_token: "", refresh_token: "", expires_in: 0, token_type: "bearer", user: u } as unknown as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthGate({ children }: { children: (session: Session) => React.ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
     if (!isConfigured()) return;
     const sb = getSupabase();
-    sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+    const accept = (s: Session | null, event?: string) => {
+      if (s) localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id: s.user.id, email: s.user.email }));
+      if (event === "SIGNED_OUT") localStorage.removeItem(LAST_USER_KEY);
+      setSession(s ?? (event === "SIGNED_OUT" ? null : offlineSession()));
+    };
+    sb.auth.getSession().then(({ data }) => accept(data.session));
+    const { data } = sb.auth.onAuthStateChange((e, s) => accept(s, e));
+    const onOnline = () => void sb.auth.getSession().then(({ data }) => data.session && accept(data.session));
+    window.addEventListener("online", onOnline);
+    return () => {
+      data.subscription.unsubscribe();
+      window.removeEventListener("online", onOnline);
+    };
   }, []);
 
   if (!isConfigured()) return <SetupNotice />;
