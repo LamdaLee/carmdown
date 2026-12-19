@@ -14,8 +14,8 @@ Next.js 16 (App Router) + TypeScript · Supabase (Postgres + Auth + RLS + Realti
 ## 처음 설정
 
 1. **Supabase 프로젝트 만들기** (supabase.com, 무료 플랜 가능)
-2. **스키마 적용**: SQL Editor에 [`supabase/migrations/20261219000000_init.sql`](supabase/migrations/20261219000000_init.sql) 내용을 붙여 넣고 실행
-   (Supabase CLI를 쓴다면 `supabase link` 후 `supabase db push`)
+2. **스키마 적용**: SQL Editor에 [`supabase/migrations/`](supabase/migrations) 안의 파일을 **이름 순서대로** 붙여 넣고 실행
+   (`…_init.sql` → `…_push.sql` → `…_grants.sql`. Supabase CLI를 쓴다면 `supabase link` 후 `supabase db push`)
 3. **Auth 설정** (Authentication → URL Configuration)
    - Site URL: 배포 주소 (예: `https://today-body.vercel.app`)
    - Redirect URLs: 배포 주소와 `http://localhost:3000`
@@ -24,6 +24,7 @@ Next.js 16 (App Router) + TypeScript · Supabase (Postgres + Auth + RLS + Realti
    - (선택) Google 로그인: Providers → Google 켜고 `.env.local`에 `NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN=true`
    - 혼자 쓰는 앱이면 처음 가입한 뒤 Authentication → Providers → Email에서 **"Allow new users to sign up"을 끈다.**
 4. **환경변수**: `.env.example`을 `.env.local`로 복사하고 Settings → API의 URL과 anon key를 넣는다.
+   알림까지 쓰려면 아래 [알림](#알림-web-push) 항목의 값도 넣는다.
 
 ```bash
 npm install
@@ -35,8 +36,50 @@ npm run lint
 
 ## 배포
 
-- **Vercel**: 저장소를 import하고 위 환경변수 2~3개를 넣으면 끝. Supabase Auth의 Site URL/Redirect URLs에 Vercel 주소를 추가.
-- **셀프호스팅**: `npm run build && npm start` (Node 20+). Docker Compose는 3단계.
+- **Vercel**: 저장소를 import하고 위 환경변수를 넣으면 끝. Supabase Auth의 Site URL/Redirect URLs에 Vercel 주소를 추가.
+  `vercel.json`에 15분마다 `/api/cron/notify`를 부르는 크론이 들어 있다(환경변수 `CRON_SECRET`이 있으면 Vercel이 `Authorization: Bearer …`로 보낸다).
+  Vercel 무료(Hobby) 플랜은 크론 주기가 제한되므로, 그 경우 외부 스케줄러(예: GitHub Actions `schedule`, cron-job.org)에서 같은 주소를 같은 헤더로 15분마다 부르면 된다.
+- **셀프호스팅 (Node만)**: `npm run build && npm start` (Node 20+). 크론은 시스템 crontab에서 `curl -H "Authorization: Bearer $CRON_SECRET" https://주소/api/cron/notify`.
+- **셀프호스팅 (Docker, Supabase까지 전부)**: 아래 [Docker Compose](#docker-compose-셀프호스팅).
+
+## 오프라인 입력
+
+- 모든 입력·수정·삭제는 먼저 **이 기기(IndexedDB)에 저장**되고, 바로 화면에 반영된 뒤 서버로 보낸다. 인터넷이 없으면 화면 위에
+  "인터넷 연결이 없어요. 이 기기에 저장된 기록 N개는 연결되면 자동으로 보내요."가 뜨고, 연결되면(또는 앱을 다시 열면) 자동으로 보낸다.
+- 마지막으로 불러온 데이터와 로그인 정보도 기기에 남아 있어서, 비행기 모드에서 앱을 새로 열어도 화면이 뜨고 입력할 수 있다(서비스 워커가 화면 파일을 캐시).
+- **충돌 규칙 (기획서 10장)**: 같은 기록을 두 기기에서 고치면 `updated_at`이 늦은 쪽이 남는다. 오프라인에서 고친 내용이 서버에 이미 있는 더 늦은 수정보다 오래됐으면 보내지 않고 "다른 기기에서 더 최근에 고친 기록 N개는 그쪽 내용으로 두었어요." 알림을 띄운다.
+- CSV 가져오기는 많은 줄을 한 번에 보내므로 온라인일 때만 된다.
+
+## 알림 (Web Push)
+
+설정 → **알림**에서 켠다. 이 기기에서 알림 권한을 묻고 구독을 저장한다(기기마다 따로 켠다). "시험 알림 보내기"로 바로 확인할 수 있다.
+
+| 알림 | 언제 |
+|---|---|
+| 약 먹을 시간 | 설정의 아침/점심/저녁/자기 전 시각. 그 시각에 체크 안 한 약을 묶어서 한 번 |
+| 주사일 | 주사 요일의 그 약 시각 (체크했으면 안 옴) |
+| 처방일 3일 전 | 다음 처방일 3일 전 아침 시각 |
+
+- 15분마다 서버(`/api/cron/notify`)가 돌며 **지난 60분 안에 시각이 된 것**만 보낸다. 같은 알림은 `notification_log`로 하루 한 번만 보낸다(보내기에 실패해도 다시 보내지 않는다).
+- 필요한 환경변수: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`(`npx web-push generate-vapid-keys`로 생성), `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`.
+  `NEXT_PUBLIC_…` 값은 빌드할 때 들어가므로 바꾸면 다시 빌드한다.
+- 안드로이드 Chrome·맥 Chrome에서 동작한다. 브라우저/OS의 알림 권한이 꺼져 있으면 오지 않는다.
+
+## Docker Compose (셀프호스팅)
+
+[`docker/compose.yml`](docker/compose.yml)은 Supabase에서 이 앱에 필요한 것만(Postgres · Auth · REST · Realtime) 띄우고, nginx 게이트웨이(:8000), 앱(:3000), 15분마다 알림을 부르는 크론까지 한 번에 올린다.
+
+```bash
+node docker/gen-env.mjs http://localhost:8000 http://localhost:3000   # docker/.env 생성 (비밀번호·JWT·VAPID 키 전부 새로 만듦)
+# docker/.env 에서 SMTP_* 를 채운다 (로그인 메일 발송용)
+docker compose -f docker/compose.yml --env-file docker/.env up -d --build
+```
+
+- 첫 실행 때 빈 DB에 `supabase/migrations`가 자동으로 적용된다(이후 새 마이그레이션은 `docker compose exec -T db psql -U postgres < 파일`로 적용).
+- 로그인 메일에는 6자리 코드와 링크가 같이 들어간다(`docker/gateway/email/login.html`).
+- 다른 기기(폰)에서 쓰려면 두 주소를 실제 주소로 생성하고(`gen-env.mjs https://api.example.com https://app.example.com`), 앞단에 HTTPS 리버스 프록시를 둔다. 서비스 워커·알림은 HTTPS(또는 localhost)에서만 동작한다.
+- 메일 서버 없이 시험하려면 `--profile dev`로 mailpit을 같이 띄우고 `SMTP_HOST=mail`, `SMTP_PORT=1025`로 둔다(받은 메일: http://localhost:8025).
+- `docker/.env`는 `.gitignore`에 있다. 커밋하지 않는다.
 
 ## 앱으로 설치 (PWA)
 
@@ -61,8 +104,15 @@ lib/csv.ts           CSV 가져오기 파싱·중복 판정
 lib/adherence.ts     복용률·복용 달력
 lib/timeline.ts      일지 타임라인·검색
 lib/report.ts        진료용 요약 (기획서 9장)
-supabase/migrations  스키마 + RLS + Realtime
+lib/offline-queue.ts 오프라인 입력 큐: 화면 반영·서버로 보내기·충돌 규칙
+lib/offline-store.ts IndexedDB(Dexie) 저장소
+lib/notify.ts        지금 보낼 알림 계산 (순수 함수)
+lib/push-server.ts   Web Push 발송 (서버 전용)
+app/api/             알림 크론(/api/cron/notify), 시험 알림(/api/push/test)
+supabase/migrations  스키마 + RLS + Realtime, 알림 구독, 권한
+docker/              Docker Compose 셀프호스팅 (Supabase 일부 + 게이트웨이 + 앱 + 크론)
 scripts/ui-smoke.mjs 가짜 Supabase로 화면/아침 기록 흐름 점검 (아래)
+scripts/docker-e2e.mjs Docker 스택에서 로그인 → 오프라인 입력 → 재연결 동기화 점검
 ```
 
 ## 화면 점검 (가짜 데이터)
@@ -107,8 +157,26 @@ npm run smoke      # 스크린샷은 smoke-out/
 - 복용률은 약을 등록한 시각 이후, 예정 시각이 지난 복용만 센다. "늦게 먹음"은 먹은 것으로 센다.
 - 요약의 "기간 시작" 체중은 시작일 기준 7일 평균(없으면 기간 첫 기록), "주당"은 기간 전체(최소 7일)의 회귀 기울기.
 
+## 3단계 점검
+
+Docker 스택(`docker/compose.yml`)을 실제로 띄워서 확인했다.
+
+| 항목 | 결과 | 확인 방법 |
+|---|---|---|
+| 오프라인 입력 큐 | ✅ | `lib/offline-queue.test.ts`(보내기·충돌·중복·네트워크 끊김), `lib/offline-store.test.ts`(IndexedDB) |
+| 오프라인 → 재연결 동기화 | ✅ | `scripts/docker-e2e.mjs`: 메일 코드로 로그인 → 오프라인에서 체중 입력 → 오프라인 새로고침에도 화면·입력 유지 → 연결 후 서버에 **정확히 1건** |
+| Web Push | ✅ | `lib/notify.test.ts` + 가짜 푸시 서버로 실제 발송: 약·처방일 알림 2건이 암호화(aes128gcm)·VAPID 서명으로 도착, 같은 알림은 다시 안 보냄 |
+| 크론 보호 | ✅ | `CRON_SECRET` 없이 부르면 401 |
+| RLS (실제 Supabase 이미지) | ✅ | 다른 사용자 기록 0건, 남의 `user_id`로 쓰기 거부, `notification_log`는 사용자 접근 불가, 같은 푸시 주소를 다른 사람이 등록하면 이전 소유자 구독 삭제 |
+| Realtime | ✅ | 게이트웨이를 거쳐 `postgres_changes` 이벤트 수신 |
+| 빈 DB에서 처음부터 | ✅ | `down -v` 후 `up`: 마이그레이션 오류 0, e2e 통과, 크론 사이드카 호출 확인 |
+| 기존 화면 | ✅ | `npm test` 57개, smoke 3개 폭 통과 |
+
+- 점검 중 고친 것: `web-push`를 default import하면 프로덕션 빌드가 실패해서 이름 있는 import로 바꿈.
+- 새 마이그레이션 `…_grants.sql`: 테이블 권한을 명시(새 Supabase/셀프호스팅에서 기본 권한이 없어도 동작). Supabase 클라우드에 이미 적용했다면 이것만 추가로 실행하면 된다.
+
 ## 단계
 
 - **1단계**: 로그인·RLS, PWA, 약 목록·용량 구간, 오늘 체크·주사 부위, 빠른 입력 4종, 체중·혈당 추세, 경고 배너, CSV 가져오기(체중·혈당) + 내보내기, 처방일 카드
 - **2단계 (완료)**: 일지 타임라인·검색·날짜별 메모, 진료(질문·기록·인쇄 요약), 주사 후 며칠째 증상 표, 복용 달력
-- **3단계**: 오프라인 입력 큐, Web Push 알림, Docker Compose
+- **3단계 (완료)**: 오프라인 입력 큐, Web Push 알림, Docker Compose 셀프호스팅
