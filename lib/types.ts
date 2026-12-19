@@ -34,6 +34,7 @@ export interface Profile {
   timezone: string;
   slot_times: Record<Slot, string> | null;
   custom_symptoms: string[] | null;
+  notify?: { meds?: boolean; injection?: boolean; refill?: boolean } | null;
 }
 
 interface Row {

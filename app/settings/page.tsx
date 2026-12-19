@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/app-shell";
 import { useData, type TableName } from "@/components/data-provider";
 import { CsvImport } from "@/components/settings/csv-import";
+import { NotificationsCard } from "@/components/settings/notifications";
 import { applyTheme, readTheme, type ThemePref } from "@/components/theme";
 import { Banner, Button, Card, Field, Input, SectionTitle, Segmented } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
@@ -33,10 +34,7 @@ export default function SettingsPage() {
           <CsvImport />
         </Card>
         <ExportCard />
-        <Card>
-          <SectionTitle>알림</SectionTitle>
-          <p className="text-muted">복용 시간·주사일·처방일 알림(Web Push)은 3단계에서 추가돼요.</p>
-        </Card>
+        <NotificationsCard />
       </div>
       <p className="mt-8 text-sm text-muted text-center">{DISCLAIMER}</p>
     </>
