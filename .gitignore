@@ -45,3 +45,4 @@ seed-private.csv
 *.private.csv
 !.env.example
 /smoke-out
+docker/.env
