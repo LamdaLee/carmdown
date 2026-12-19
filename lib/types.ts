@@ -183,3 +183,16 @@ export function symptomLabel(code: string): string {
 }
 
 export const SEVERITY_LABEL: Record<number, string> = { 1: "약함", 2: "보통", 3: "심함" };
+
+export interface DoctorQuestion extends Row {
+  question: string;
+  answer: string | null;
+  answered_on: string | null;
+}
+
+export interface Visit extends Row {
+  visit_date: string;
+  hospital: string | null;
+  summary: string | null;
+  prescription_changes: string | null;
+}

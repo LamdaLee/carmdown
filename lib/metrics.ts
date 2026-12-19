@@ -100,8 +100,8 @@ export function linearSlope(points: { x: number; y: number }[]): number | null {
  * kg/week: regression slope × 7 over daily (morning fasting) values of the
  * last 21 days ending `today`. Fewer than 4 values → null (not shown).
  */
-export function weeklyRate(daily: DailyValue[], today: string): number | null {
-  const from = addDays(today, -20);
+export function weeklyRate(daily: DailyValue[], today: string, windowDays = 21): number | null {
+  const from = addDays(today, -(windowDays - 1));
   const pts = daily
     .filter((d) => d.date >= from && d.date <= today)
     .map((d) => ({ x: dayNumber(d.date), y: d.value }));
@@ -209,7 +209,15 @@ export function glucoseSummary(
   today: string,
   days: number,
 ): GlucoseSummary {
-  const from = addDays(today, -(days - 1));
+  return glucoseSummaryBetween(entries, addDays(today, -(days - 1)), today);
+}
+
+/** Fasting glucose summary for Seoul days in [from, today] (inclusive). */
+export function glucoseSummaryBetween(
+  entries: Pick<GlucoseEntry, "measured_at" | "mg_dl" | "context">[],
+  from: string,
+  today: string,
+): GlucoseSummary {
   const xs = entries
     .filter((e) => e.context === "fasting")
     .filter((e) => {
@@ -241,4 +249,25 @@ export function daysSinceInjection(at: string, injectionTimes: string[]): number
   if (!latest) return null;
   const d = diffDays(dayKey(at), dayKey(latest));
   return d >= 0 && d <= 6 ? d : null;
+}
+
+/**
+ * Symptom × days-after-injection (0–6) counts. Symptoms not within 6 days of
+ * a prior injection are ignored.
+ */
+export function symptomsByInjectionDay(
+  symptoms: { occurred_at: string; symptom: string }[],
+  injectionTimes: string[],
+): { symptom: string; byDay: number[]; total: number }[] {
+  const map = new Map<string, number[]>();
+  for (const s of symptoms) {
+    const d = daysSinceInjection(s.occurred_at, injectionTimes);
+    if (d == null) continue;
+    const row = map.get(s.symptom) ?? [0, 0, 0, 0, 0, 0, 0];
+    row[d]++;
+    map.set(s.symptom, row);
+  }
+  return [...map.entries()]
+    .map(([symptom, byDay]) => ({ symptom, byDay, total: byDay.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.total - a.total);
 }
