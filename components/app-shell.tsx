@@ -52,7 +52,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh lg:flex">
       {/* desktop sidebar */}
       <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 border-r border-line bg-surface px-3 py-6 sticky top-0 h-dvh no-print">
-        <Link href="/" className="px-3 pb-6 text-2xl font-bold">
+        <Link href="/" className="display px-3 pb-6 text-2xl font-black">
           오늘의 몸
         </Link>
         <nav className="flex flex-col gap-1" aria-label="주요 메뉴">
@@ -130,9 +130,9 @@ function SyncStatus() {
 /** Page header: title on the left, settings shortcut on mobile. */
 export function PageHeader({ title, sub, right }: { title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <header className="flex items-start justify-between gap-3 mb-4">
+    <header className="flex items-end justify-between gap-3 mb-5 border-b-2 border-ink pb-3">
       <div className="min-w-0">
-        <h1 className="text-2xl sm:text-3xl font-bold">{title}</h1>
+        <h1 className="display text-3xl sm:text-4xl font-black">{title}</h1>
         {sub && <div className="text-muted mt-0.5">{sub}</div>}
       </div>
       <div className="flex items-center gap-1 shrink-0">

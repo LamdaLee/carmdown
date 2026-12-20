@@ -1,14 +1,14 @@
 "use client";
 
-import { Activity, Droplet, NotebookPen, Scale } from "lucide-react";
+import { Activity, Droplet, NotebookPen, Scale, Settings } from "lucide-react";
 import Link from "next/link";
-import { PageHeader } from "@/components/app-shell";
 import { useData } from "@/components/data-provider";
 import { useEntry, type EntryKind } from "@/components/entry/entry-provider";
 import { MedChecks } from "@/components/today/med-checks";
 import { Banner, Card, cn } from "@/components/ui";
 import { useStats } from "@/components/use-stats";
-import { formatDayLabel } from "@/lib/dates";
+import { diffDays, formatDayLabel, weekdayOf } from "@/lib/dates";
+import { WEEKDAY_LABEL } from "@/lib/types";
 import { refillDue } from "@/lib/schedule";
 
 const QUICK: { kind: EntryKind; label: string; icon: typeof Scale }[] = [
@@ -19,6 +19,34 @@ const QUICK: { kind: EntryKind; label: string; icon: typeof Scale }[] = [
 ];
 
 const fmtKg = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
+
+/** Cover-style masthead: the day as a large serif numeral, treatment week as the issue line. */
+function Masthead({ today, start, badge }: { today: string; start: string | null; badge: React.ReactNode }) {
+  const [, month, day] = today.split("-").map(Number);
+  const since = start ? diffDays(today, start) : -1;
+  return (
+    <header className="mb-5 border-b-2 border-ink pb-4">
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <p className="font-semibold text-muted">{since >= 0 ? `치료 ${Math.floor(since / 7) + 1}주차` : "오늘의 몸"}</p>
+        <div className="flex items-center gap-1">
+          {badge}
+          <Link href="/settings" aria-label="설정" className="lg:hidden size-12 grid place-items-center rounded-full active:bg-surface-2 no-print">
+            <Settings className="size-6" />
+          </Link>
+        </div>
+      </div>
+      <h1 aria-label={formatDayLabel(today)} className="flex items-end gap-4">
+        <span aria-hidden className="display num font-black text-primary text-[96px] leading-[0.78] sm:text-[120px]">
+          {day}
+        </span>
+        <span aria-hidden className="pb-1">
+          <span className="display block text-2xl font-bold sm:text-3xl">{month}월</span>
+          <span className="block text-lg text-muted">{WEEKDAY_LABEL[weekdayOf(today)]}요일</span>
+        </span>
+      </h1>
+    </header>
+  );
+}
 
 export default function TodayPage() {
   const s = useStats();
@@ -31,7 +59,11 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageHeader title={formatDayLabel(s.today)} right={dLabel && <span className="rounded-full bg-primary-soft px-3 py-1.5 font-bold text-ink">{dLabel}</span>} />
+      <Masthead
+        today={s.today}
+        start={profile?.treatment_start_date ?? null}
+        badge={dLabel && <span className="rounded-full bg-primary px-3 py-1.5 font-bold text-primary-ink">{dLabel}</span>}
+      />
 
       <div className="space-y-4">
         {error && <Banner tone="danger">데이터를 불러오지 못했어요: {error}</Banner>}
@@ -55,7 +87,7 @@ export default function TodayPage() {
                 key={kind}
                 onClick={() => open(kind)}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-2 rounded-3xl min-h-28 text-xl font-bold border border-line bg-surface active:bg-surface-2",
+                  "flex flex-col items-center justify-center gap-2 rounded-2xl min-h-28 text-xl font-bold border border-line bg-surface active:bg-surface-2",
                   kind === "weight" && "bg-primary text-primary-ink border-primary active:brightness-95",
                 )}
               >

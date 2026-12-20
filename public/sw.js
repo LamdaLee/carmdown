@@ -3,7 +3,7 @@
 // - network-first for pages (fresh when online), cache-first for hashed static files
 // - shows Web Push notifications
 // Data itself is cached by the app in IndexedDB (lib/offline-store.ts).
-const CACHE = "today-body-v2";
+const CACHE = "today-body-v3";
 const ROUTES = ["/", "/trends", "/meds", "/journal", "/visits", "/report", "/settings", "/manifest.webmanifest"];
 
 async function precache() {

@@ -19,7 +19,7 @@ export function Button({ variant = "secondary", size = "md", className, ...props
     <button
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition-colors select-none",
+        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors select-none",
         "disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         size === "md" ? "min-h-12 px-4 text-base" : "min-h-14 px-5 text-lg",
         variant === "primary" && "bg-primary text-primary-ink active:brightness-95",
@@ -34,13 +34,13 @@ export function Button({ variant = "secondary", size = "md", className, ...props
 
 // -------------------------------------------------------------------- Card
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={cn("rounded-3xl bg-surface p-4 sm:p-5 border border-line", className)} />;
+  return <div {...props} className={cn("rounded-[20px] bg-surface p-4 sm:p-5 border border-line", className)} />;
 }
 
 export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-3">
-      <h2 className="text-lg font-bold">{children}</h2>
+    <div className="flex items-end justify-between mb-3">
+      <h2 className="display text-xl font-bold before:mb-2 before:block before:h-1 before:w-7 before:bg-primary">{children}</h2>
       {right}
     </div>
   );

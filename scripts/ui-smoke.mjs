@@ -140,7 +140,7 @@ const PAGES = ["/", "/trends", "/meds", "/journal", "/visits", "/report", "/sett
 const failures = [];
 const browser = await chromium.launch();
 for (const vp of VIEWPORTS) {
-  const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: "ko-KR", timezoneId: "Asia/Seoul" });
+  const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: "ko-KR", timezoneId: "Asia/Seoul", colorScheme: process.env.SMOKE_COLOR_SCHEME === "dark" ? "dark" : "light" });
   const db = fixtures();
   const writes = [];
   await mockSupabase(context, db, writes);
