@@ -37,8 +37,8 @@ npm run lint
 ## 배포
 
 - **Vercel**: 저장소를 import하고 위 환경변수를 넣으면 끝. Supabase Auth의 Site URL/Redirect URLs에 Vercel 주소를 추가.
-  `vercel.json`에 15분마다 `/api/cron/notify`를 부르는 크론이 들어 있다(환경변수 `CRON_SECRET`이 있으면 Vercel이 `Authorization: Bearer …`로 보낸다).
-  Vercel 무료(Hobby) 플랜은 크론 주기가 제한되므로, 그 경우 외부 스케줄러(예: GitHub Actions `schedule`, cron-job.org)에서 같은 주소를 같은 헤더로 15분마다 부르면 된다.
+  알림 크론은 Vercel 플랜과 상관없이 돌도록 GitHub Actions([`.github/workflows/notify-cron.yml`](.github/workflows/notify-cron.yml))가 15분마다 `/api/cron/notify`를 부른다.
+  저장소 Settings → Secrets and variables → Actions에 변수 `APP_URL`(앱 주소)과 시크릿 `CRON_SECRET`(Vercel 환경변수와 같은 값)을 넣으면 켜진다. GitHub의 예약 실행은 몇 분 늦을 수 있다(알림은 60분 안에만 가면 된다).
 - **셀프호스팅 (Node만)**: `npm run build && npm start` (Node 20+). 크론은 시스템 crontab에서 `curl -H "Authorization: Bearer $CRON_SECRET" https://주소/api/cron/notify`.
 - **셀프호스팅 (Docker, Supabase까지 전부)**: 아래 [Docker Compose](#docker-compose-셀프호스팅).
 

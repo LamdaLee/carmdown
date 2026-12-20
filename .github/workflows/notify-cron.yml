@@ -1,0 +1,22 @@
+# Calls the reminder route every 15 minutes (spec: cron every 15 min).
+# Runs on any Vercel plan. Setup: repository Settings → Secrets and variables → Actions
+#   Variables: APP_URL = https://body.alittlegarden.kr
+#   Secrets:   CRON_SECRET = same value as the CRON_SECRET env var on Vercel
+# GitHub may start scheduled runs a few minutes late; reminders have a 60-minute window.
+name: notify-cron
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  notify:
+    if: ${{ vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call /api/cron/notify
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/notify"
