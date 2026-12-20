@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env*
+!.env.example
+docker/.env
+docker/volumes
+seed-private.csv
+*.private.csv
+smoke-out
+tsconfig.tsbuildinfo
