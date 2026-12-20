@@ -21,7 +21,7 @@ Next.js 16 (App Router) + TypeScript · Supabase (Postgres + Auth + RLS + Realti
    - Redirect URLs: 배포 주소와 `http://localhost:3000`
    - Email Templates → Magic Link 템플릿에 `{{ .Token }}`을 넣어 두면 메일의 **6자리 코드**로도 로그인할 수 있다.
      (폰에서 요청하고 맥에서 메일을 여는 등 다른 기기에서 링크를 누르면 링크 로그인이 안 되므로 코드가 편하다)
-   - (선택) Google 로그인: Providers → Google 켜고 환경변수 `NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN=true`. 켜면 첫 화면이 **"Google로 시작하기"**로 바뀌고, 이메일 로그인은 그 아래 링크로 들어간다.
+   - (선택) Google 로그인: Supabase Providers에서 Google을 켜면 버튼이 자동으로 나온다(환경변수·재배포 필요 없음. `NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN=true`는 강제로 켤 때만). 켜면 첫 화면이 **"Google로 시작하기"**로 바뀌고, 이메일 로그인은 그 아래 링크로 들어간다.
      Google Cloud의 OAuth 클라이언트(웹)에는 승인된 리디렉션 URI로 `https://<프로젝트>.supabase.co/auth/v1/callback`을 넣는다.
    - 혼자 쓰는 앱이면 처음 가입한 뒤 Authentication → Providers → Email에서 **"Allow new users to sign up"을 끈다.**
 4. **환경변수**: `.env.example`을 `.env.local`로 복사하고 Settings → API의 URL과 anon key를 넣는다.

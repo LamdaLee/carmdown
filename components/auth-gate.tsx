@@ -94,12 +94,40 @@ function oauthErrorFromUrl(): string | null {
     : "Google 로그인을 마치지 못했어요. 다시 시도해 주세요.";
 }
 
+/**
+ * Whether the Google provider is turned on in Supabase (read from the public auth
+ * settings), so the button appears as soon as it is enabled there, without a rebuild.
+ * NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN=true still forces it on.
+ */
+function useGoogleEnabled(): boolean {
+  const forced = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN === "true";
+  const [enabled, setEnabled] = useState(forced);
+  useEffect(() => {
+    if (forced) return;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return;
+    let alive = true;
+    fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s: { external?: { google?: boolean } } | null) => {
+        if (alive && s?.external?.google) setEnabled(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [forced]);
+  return enabled;
+}
+
 function Login() {
-  const google = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN === "true";
+  const google = useGoogleEnabled();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const [showEmail, setShowEmail] = useState(!google);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const showEmail = !google || emailOpen;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -165,7 +193,7 @@ function Login() {
         )}
 
         {google && !showEmail && !sent && (
-          <button type="button" className="mx-auto block min-h-12 px-2 text-muted underline underline-offset-4" onClick={() => setShowEmail(true)}>
+          <button type="button" className="mx-auto block min-h-12 px-2 text-muted underline underline-offset-4" onClick={() => setEmailOpen(true)}>
             이메일로 로그인
           </button>
         )}
