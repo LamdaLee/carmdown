@@ -157,3 +157,20 @@ export function groupIntoPackets(items: CheckItem[]): ({ kind: "packet"; packet:
   }
   return out;
 }
+
+/**
+ * Group medications by their category, keeping the user's order: groups appear in
+ * the order of their first medication, and uncategorised ones come last.
+ */
+export function groupByCategory(meds: Medication[]): { category: string | null; meds: Medication[] }[] {
+  const sorted = [...meds].sort((a, b) => a.sort_order - b.sort_order);
+  const groups = new Map<string | null, Medication[]>();
+  for (const m of sorted) {
+    const c = m.category?.trim() || null;
+    if (c !== null) groups.set(c, [...(groups.get(c) ?? []), m]);
+  }
+  const out = [...groups].map(([category, meds]) => ({ category, meds }));
+  const rest = sorted.filter((m) => !m.category?.trim());
+  if (rest.length) out.push({ category: null, meds: rest });
+  return out;
+}

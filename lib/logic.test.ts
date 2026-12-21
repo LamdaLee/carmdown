@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALERT_TEXT, alertsForDay } from "./alerts";
 import { zonedInstant } from "./dates";
-import { checksForDay, daysUntilNext, groupIntoPackets, phaseOn, refillDue, suggestSite } from "./schedule";
+import { checksForDay, daysUntilNext, groupByCategory, groupIntoPackets, phaseOn, refillDue, suggestSite } from "./schedule";
 import type { Medication, MedicationLog } from "./types";
 
 const med = (over: Partial<Medication>): Medication => ({
@@ -129,5 +129,21 @@ describe("groupIntoPackets", () => {
   it("leaves a single oral med in a slot as a normal row", () => {
     const g = groupIntoPackets(checksForDay([meds[0]], [], day));
     expect(g.every((x) => x.kind === "single")).toBe(true);
+  });
+});
+
+describe("groupByCategory", () => {
+  it("keeps user order, merges same category, puts uncategorised last", () => {
+    const g = groupByCategory([
+      med({ id: "1", category: "당뇨약", sort_order: 0 }),
+      med({ id: "2", category: null, sort_order: 1 }),
+      med({ id: "3", category: "정신과약", sort_order: 2 }),
+      med({ id: "4", category: " 당뇨약 ", sort_order: 3 }),
+    ]);
+    expect(g.map((x) => [x.category, x.meds.map((m) => m.id).join("")])).toEqual([
+      ["당뇨약", "14"],
+      ["정신과약", "3"],
+      [null, "2"],
+    ]);
   });
 });

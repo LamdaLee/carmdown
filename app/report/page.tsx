@@ -9,7 +9,7 @@ import { Banner, Button, Field, Input } from "@/components/ui";
 import { DISCLAIMER } from "@/lib/alerts";
 import { dayNumber, formatDateTime, formatShortDay, keyFromDayNumber, todayKey } from "@/lib/dates";
 import { buildReport, defaultPeriod } from "@/lib/report";
-import { scheduleText } from "@/lib/schedule";
+import { groupByCategory, scheduleText } from "@/lib/schedule";
 import { symptomLabel } from "@/lib/types";
 
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}`;
@@ -55,14 +55,19 @@ export default function ReportPage() {
 
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
             <Section n={1} title="현재 약">
-              <ul className="space-y-0.5">
-                {r.meds.map((m) => (
-                  <li key={m.id}>
-                    <b>{m.name}</b> {m.dose_text} <span className="text-muted">· {scheduleText(m.schedule)}</span>
-                  </li>
-                ))}
-                {r.meds.length === 0 && <li className="text-muted">등록된 약 없음</li>}
-              </ul>
+              {r.meds.length === 0 && <p className="text-muted">등록된 약 없음</p>}
+              {groupByCategory(r.meds).map((g) => (
+                <div key={g.category ?? "none"} className="mb-1">
+                  {g.category && <p className="font-bold">{g.category}</p>}
+                  <ul className={g.category ? "space-y-0.5 pl-3" : "space-y-0.5"}>
+                    {g.meds.map((m) => (
+                      <li key={m.id}>
+                        <b>{m.name}</b> {m.dose_text} <span className="text-muted">· {scheduleText(m.schedule)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               {r.glp1 && (
                 <p className="mt-1">
                   {r.glp1.name} 현재 <b>{r.glp1.doseMg.toFixed(1)}mg</b> ({r.glp1.startedOn}부터)

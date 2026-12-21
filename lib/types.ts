@@ -48,6 +48,8 @@ export interface Medication extends Row {
   name: string;
   kind: "oral" | "injection" | "other";
   dose_text: string | null;
+  /** user's own grouping, e.g. 당뇨약 / 정신과약 (null = 분류 없음) */
+  category?: string | null;
   schedule: Schedule;
   prescriber: string | null;
   refill_interval_days: number | null;
@@ -132,6 +134,9 @@ export const DEFAULT_SLOT_TIMES: Record<Slot, string> = {
   evening: "19:00",
   bedtime: "23:00",
 };
+
+/** Quick picks in the medication form; any other text is allowed too. */
+export const MED_CATEGORY_SUGGESTIONS = ["당뇨약", "혈압약", "고지혈증약", "정신과약", "위장약", "비만 치료", "영양제"];
 
 export const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
 

@@ -217,7 +217,9 @@ function CheckRow({ item, dose, inPacket, onTap, onMore }: { item: CheckItem; do
           {!done && item.isInjection && <Syringe className="size-4 text-muted" />}
         </span>
         <span className="min-w-0 flex-1">
-          {!inPacket && <span className="block text-sm text-muted">{SLOT_LABEL[item.slot]}</span>}
+          {(!inPacket || item.medication.category) && (
+            <span className="block text-sm text-muted">{(inPacket ? [item.medication.category] : [SLOT_LABEL[item.slot], item.medication.category]).filter(Boolean).join(" · ")}</span>
+          )}
           <span className={cn("block font-semibold truncate", status === "skipped" && "line-through text-muted")}>{name}</span>
         </span>
         {item.log && (

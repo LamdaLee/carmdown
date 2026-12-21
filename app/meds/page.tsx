@@ -7,8 +7,8 @@ import { AdherenceCalendar } from "@/components/meds/adherence-calendar";
 import { useData } from "@/components/data-provider";
 import { Banner, Button, Card, cn, Empty, Field, Input, SectionTitle, Segmented, Select, Sheet, Textarea } from "@/components/ui";
 import { addDays, formatDayLabel, todayKey } from "@/lib/dates";
-import { previousPhaseEnd, scheduleText } from "@/lib/schedule";
-import { SLOT_LABEL, SLOTS, WEEKDAY_LABEL, type Medication, type Schedule, type Slot } from "@/lib/types";
+import { groupByCategory, previousPhaseEnd, scheduleText } from "@/lib/schedule";
+import { MED_CATEGORY_SUGGESTIONS, SLOT_LABEL, SLOTS, WEEKDAY_LABEL, type Medication, type Schedule, type Slot } from "@/lib/types";
 import { doseSchema, firstError } from "@/lib/validation";
 
 export default function MedsPage() {
@@ -16,6 +16,7 @@ export default function MedsPage() {
   const [editing, setEditing] = useState<Medication | "new" | null>(null);
   const active = medications.filter((m) => m.is_active).sort((a, b) => a.sort_order - b.sort_order);
   const stopped = medications.filter((m) => !m.is_active);
+  const groups = groupByCategory(active);
 
   return (
     <>
@@ -34,9 +35,21 @@ export default function MedsPage() {
             <Empty>아직 등록한 약이 없어요. 오른쪽 위 ‘약 추가’를 눌러 주세요.</Empty>
           </Card>
         )}
-        {active.map((m) => (
-          <MedCard key={m.id} med={m} onEdit={() => setEditing(m)} />
-        ))}
+        {groups.map((g) =>
+          groups.length > 1 || g.category ? (
+            <section key={g.category ?? "none"} className="space-y-3" aria-label={g.category ?? "분류 없음"}>
+              <h2 className="display flex items-baseline gap-2 pt-2 text-2xl">
+                {g.category ?? "분류 없음"}
+                <span className="text-base font-bold text-muted">{g.meds.length}가지</span>
+              </h2>
+              {g.meds.map((m) => (
+                <MedCard key={m.id} med={m} onEdit={() => setEditing(m)} />
+              ))}
+            </section>
+          ) : (
+            g.meds.map((m) => <MedCard key={m.id} med={m} onEdit={() => setEditing(m)} />)
+          ),
+        )}
 
         {active.length > 0 && <AdherenceCalendar />}
 
@@ -48,7 +61,7 @@ export default function MedsPage() {
                 <li key={m.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="font-semibold">{m.name}</p>
-                    <p className="text-sm text-muted">{[m.dose_text, scheduleText(m.schedule)].filter(Boolean).join(" · ")}</p>
+                    <p className="text-sm text-muted">{[m.category, m.dose_text, scheduleText(m.schedule)].filter(Boolean).join(" · ")}</p>
                   </div>
                   <Button onClick={() => update("medications", m.id, { is_active: true })}>다시 복용</Button>
                 </li>
@@ -178,6 +191,7 @@ function MedForm({ med, onClose }: { med: Medication | "new" | null; onClose: ()
   const [name, setName] = useState(m?.name ?? "");
   const [kind, setKind] = useState<Kind>(m?.kind ?? "oral");
   const [doseText, setDoseText] = useState(m?.dose_text ?? "");
+  const [category, setCategory] = useState(m?.category ?? "");
   const [type, setType] = useState<Schedule["type"]>(m?.schedule.type ?? "daily");
   const [slots, setSlots] = useState<Slot[]>(m && m.schedule.type !== "as_needed" ? m.schedule.slots : ["morning"]);
   const [weekday, setWeekday] = useState<number>(m?.schedule.type === "weekly" ? m.schedule.weekday : 1);
@@ -200,6 +214,7 @@ function MedForm({ med, onClose }: { med: Medication | "new" | null; onClose: ()
       name: name.trim(),
       kind,
       dose_text: doseText.trim() || null,
+      category: category.trim().slice(0, 30) || null,
       schedule,
       prescriber: prescriber.trim() || null,
       refill_interval_days: iv,
@@ -218,6 +233,7 @@ function MedForm({ med, onClose }: { med: Medication | "new" | null; onClose: ()
     <Sheet open={med != null} onClose={onClose} title={m ? "약 수정" : "약 추가"}>
       <form onSubmit={save} className="space-y-4">
         <Field label="약 이름">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <CategoryField value={category} onChange={setCategory} others={medications.map((x) => x.category).filter((c): c is string => !!c)} />
         <div>
           <p className="text-sm font-semibold text-muted mb-1.5">종류</p>
           <Segmented
@@ -296,5 +312,33 @@ function MedForm({ med, onClose }: { med: Medication | "new" | null; onClose: ()
         </Button>
       </form>
     </Sheet>
+  );
+}
+
+/** Category: quick-pick buttons (suggestions + ones already used) plus free text. */
+function CategoryField({ value, onChange, others }: { value: string; onChange: (v: string) => void; others: string[] }) {
+  const picks = [...new Set([...MED_CATEGORY_SUGGESTIONS, ...others.map((o) => o.trim())])];
+  return (
+    <div>
+      <Field label="분류 (선택)">
+        {(id) => <Input id={id} value={value} maxLength={30} onChange={(e) => onChange(e.target.value)} placeholder="예: 당뇨약, 정신과약" />}
+      </Field>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {picks.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={value.trim() === c}
+            onClick={() => onChange(value.trim() === c ? "" : c)}
+            className={cn(
+              "min-h-11 rounded-full border px-4 font-semibold",
+              value.trim() === c ? "bg-primary text-primary-ink border-primary" : "bg-surface border-line text-ink active:bg-surface-2",
+            )}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

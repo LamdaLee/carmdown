@@ -35,9 +35,9 @@ const id = () => `00000000-0000-4000-9000-${String(++seq).padStart(12, "0")}`;
 function fixtures() {
   const start = addDays(today, -69);
   const injWeekday = weekday(addDays(today, 2)); // injection "D-2"
-  const glp1 = { id: id(), user_id: USER, name: "마운자로", kind: "injection", dose_text: null, schedule: { type: "weekly", weekday: injWeekday, slots: ["morning"] }, prescriber: "OO내과", refill_interval_days: 28, next_refill_date: addDays(today, 2), is_active: true, is_glp1: true, notes: null, sort_order: 0 };
-  const medA = { id: id(), user_id: USER, name: "혈당약", kind: "oral", dose_text: "1정", schedule: { type: "daily", slots: ["morning", "evening"] }, prescriber: "OO내과", refill_interval_days: 90, next_refill_date: addDays(today, 40), is_active: true, is_glp1: false, notes: null, sort_order: 1 };
-  const medB = { id: id(), user_id: USER, name: "혈압약", kind: "oral", dose_text: "5mg", schedule: { type: "daily", slots: ["morning"] }, prescriber: null, refill_interval_days: null, next_refill_date: null, is_active: true, is_glp1: false, notes: null, sort_order: 2 };
+  const glp1 = { id: id(), user_id: USER, name: "마운자로", category: "비만 치료", kind: "injection", dose_text: null, schedule: { type: "weekly", weekday: injWeekday, slots: ["morning"] }, prescriber: "OO내과", refill_interval_days: 28, next_refill_date: addDays(today, 2), is_active: true, is_glp1: true, notes: null, sort_order: 0 };
+  const medA = { id: id(), user_id: USER, name: "혈당약", category: "당뇨약", kind: "oral", dose_text: "1정", schedule: { type: "daily", slots: ["morning", "evening"] }, prescriber: "OO내과", refill_interval_days: 90, next_refill_date: addDays(today, 40), is_active: true, is_glp1: false, notes: null, sort_order: 1 };
+  const medB = { id: id(), user_id: USER, name: "혈압약", category: "혈압약", kind: "oral", dose_text: "5mg", schedule: { type: "daily", slots: ["morning"] }, prescriber: null, refill_interval_days: null, next_refill_date: null, is_active: true, is_glp1: false, notes: null, sort_order: 2 };
   const stopped = { ...medB, id: id(), name: "이전 약", is_active: false, sort_order: 3 };
   const phases = [
     { id: id(), user_id: USER, medication_id: glp1.id, dose_mg: "2.5", started_on: start, ended_on: addDays(start, 27) },
@@ -236,6 +236,15 @@ for (const vp of VIEWPORTS) {
   if (logWrites < 2 || wWrites < 1 || gWrites < 1) failures.push(`${vp.name}: expected writes, got logs=${logWrites} weight=${wWrites} glucose=${gWrites}`);
   const banner = await page.getByText("혈당이 70 미만이에요").count();
   if (!banner) failures.push(`${vp.name}: home alert banner missing after low glucose`);
+  if (vp.name === "fold-closed") {
+    // medication form: category quick picks
+    await page.goto(BASE + "/meds");
+    await page.getByRole("button", { name: "약 추가" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "정신과약" }).click();
+    if ((await page.getByLabel("분류 (선택)").inputValue()) !== "정신과약") failures.push("category quick pick did not fill the field");
+    await page.screenshot({ path: `${OUT}/${vp.name}-med-form.png` });
+    await page.keyboard.press("Escape");
+  }
   console.log(`${vp.name}: morning flow ${flowMs}ms (automated), writes ok=${logWrites >= 2 && wWrites >= 1 && gWrites >= 1}`);
   if (errors.length) failures.push(`${vp.name}: console errors: ${[...new Set(errors)].join(" | ")}`);
   await context.close();
