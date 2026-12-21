@@ -199,9 +199,15 @@ for (const vp of VIEWPORTS) {
   await page.goto(BASE + "/");
   await page.getByText("오늘 체크").waitFor();
   const t0 = Date.now();
-  const checks = page.locator("li button[aria-pressed]");
-  await checks.filter({ hasText: "혈당약" }).first().click();
-  await checks.filter({ hasText: "혈압약" }).first().click();
+  // morning has two oral meds → one packet; a single tap records both
+  const packet = page.locator("li button[aria-pressed]").filter({ hasText: "아침 약 봉지" });
+  await packet.click();
+  await packet.filter({ hasText: "먹음" }).waitFor();
+  if (vp.name === "fold-closed") {
+    await page.getByRole("button", { name: /아침 약 봉지 펼쳐서/ }).click();
+    await page.screenshot({ path: `${OUT}/${vp.name}-packet-open.png` });
+    await page.getByRole("button", { name: /아침 약 봉지 접기/ }).click();
+  }
   await page.getByRole("button", { name: "체중", exact: true }).click();
   await page.getByLabel("체중 (kg)").fill("88.0");
   await page.getByRole("dialog").getByRole("button", { name: "저장" }).click();

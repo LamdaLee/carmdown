@@ -117,3 +117,43 @@ export function scheduleText(s: Schedule): string {
   const slots = s.slots.map((x) => SLOT_LABEL[x]).join("·");
   return s.type === "daily" ? `매일 ${slots}` : `매주 ${WEEKDAY_LABEL[s.weekday]}요일 ${slots}`;
 }
+
+/** A time slot's oral medications taken together from one pharmacy packet (약봉지). */
+export interface Packet {
+  key: string;
+  slot: Slot;
+  items: CheckItem[];
+  /** how many of the items are recorded as taken (incl. late) */
+  taken: number;
+  /** every item has some record (taken, late or skipped) */
+  settled: boolean;
+}
+
+/**
+ * Split today's checks into packets and single rows: two or more non-injection
+ * medications in the same slot become one packet; everything else stays a row.
+ * Order follows the slots, so the list still reads morning → bedtime.
+ */
+export function groupIntoPackets(items: CheckItem[]): ({ kind: "packet"; packet: Packet } | { kind: "single"; item: CheckItem })[] {
+  const out: ({ kind: "packet"; packet: Packet } | { kind: "single"; item: CheckItem })[] = [];
+  for (const slot of SLOTS) {
+    const inSlot = items.filter((i) => i.slot === slot);
+    const oral = inSlot.filter((i) => !i.isInjection);
+    for (const i of inSlot.filter((x) => x.isInjection)) out.push({ kind: "single", item: i });
+    if (oral.length >= 2) {
+      out.push({
+        kind: "packet",
+        packet: {
+          key: `packet:${slot}`,
+          slot,
+          items: oral,
+          taken: oral.filter((i) => i.log?.status === "taken" || i.log?.status === "late").length,
+          settled: oral.every((i) => i.log != null),
+        },
+      });
+    } else {
+      for (const i of oral) out.push({ kind: "single", item: i });
+    }
+  }
+  return out;
+}

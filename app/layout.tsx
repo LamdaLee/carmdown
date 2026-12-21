@@ -1,11 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Serif_KR } from "next/font/google";
+import localFont from "next/font/local";
 import { AppShell } from "@/components/app-shell";
 import { themeInitScript } from "@/components/theme";
 import "./globals.css";
 
-// Serif for headings only; Korean glyphs load on demand by unicode range.
-const serif = Noto_Serif_KR({ weight: ["700", "900"], subsets: ["latin"], variable: "--font-noto-serif-kr", display: "swap", preload: false });
+// NanumSquareRound: soft, rounded Korean sans for the whole app (OFL, see app/fonts/LICENSE.md).
+const rounded = localFont({
+  src: [
+    { path: "./fonts/NanumSquareRoundR.woff2", weight: "400" },
+    { path: "./fonts/NanumSquareRoundB.woff2", weight: "700" },
+    { path: "./fonts/NanumSquareRoundEB.woff2", weight: "800" },
+  ],
+  variable: "--font-rounded",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "오늘의 몸",
@@ -27,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" suppressHydrationWarning className={`h-full antialiased ${serif.variable}`}>
+    <html lang="ko" suppressHydrationWarning className={`h-full antialiased ${rounded.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

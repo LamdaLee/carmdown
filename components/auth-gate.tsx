@@ -173,7 +173,7 @@ function Login() {
     <main className="min-h-dvh grid place-items-center p-5">
       <Card className="w-full max-w-md space-y-5 p-6">
         <div>
-          <h1 className="display text-4xl font-black">오늘의 몸</h1>
+          <h1 className="display text-4xl font-extrabold">오늘의 몸</h1>
           <p className="text-muted mt-1">체중 · 혈당 · 약 · 증상을 한곳에</p>
         </div>
 

@@ -36,7 +36,7 @@ function Masthead({ today, start, badge }: { today: string; start: string | null
         </div>
       </div>
       <h1 aria-label={formatDayLabel(today)} className="flex items-end gap-4">
-        <span aria-hidden className="display num font-black text-primary text-[96px] leading-[0.78] sm:text-[120px]">
+        <span aria-hidden className="display num font-extrabold text-primary text-[96px] leading-[0.78] sm:text-[120px]">
           {day}
         </span>
         <span aria-hidden className="pb-1">

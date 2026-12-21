@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALERT_TEXT, alertsForDay } from "./alerts";
 import { zonedInstant } from "./dates";
-import { checksForDay, daysUntilNext, phaseOn, refillDue, suggestSite } from "./schedule";
+import { checksForDay, daysUntilNext, groupIntoPackets, phaseOn, refillDue, suggestSite } from "./schedule";
 import type { Medication, MedicationLog } from "./types";
 
 const med = (over: Partial<Medication>): Medication => ({
@@ -95,5 +95,39 @@ describe("phases, sites, refills", () => {
     expect(refillDue(med({ next_refill_date: "2026-12-22" }), "2026-12-19")).toBe(3);
     expect(refillDue(med({ next_refill_date: "2026-12-23" }), "2026-12-19")).toBeNull();
     expect(refillDue(med({ next_refill_date: "2026-12-18" }), "2026-12-19")).toBe(-1);
+  });
+});
+
+describe("groupIntoPackets", () => {
+  const day = "2026-12-22"; // Tuesday
+  const meds = [
+    med({ id: "a", name: "혈당약", schedule: { type: "daily", slots: ["morning", "evening"] } }),
+    med({ id: "b", name: "혈압약", schedule: { type: "daily", slots: ["morning"] }, sort_order: 1 }),
+    med({ id: "c", name: "위장약", schedule: { type: "daily", slots: ["morning", "evening"] }, sort_order: 2 }),
+    med({ id: "inj", name: "마운자로", kind: "injection", is_glp1: true, schedule: { type: "weekly", weekday: 2, slots: ["morning"] } }),
+  ];
+  const log = (id: string, slot: "morning" | "evening", status: MedicationLog["status"]): MedicationLog =>
+    ({ id: `l-${id}-${slot}`, medication_id: id, scheduled_for: zonedInstant(day, slot === "morning" ? "08:00" : "19:00"), status }) as MedicationLog;
+
+  it("packs 2+ oral meds per slot and keeps injections separate", () => {
+    const g = groupIntoPackets(checksForDay(meds, [], day));
+    expect(g.map((x) => (x.kind === "packet" ? `packet:${x.packet.slot}:${x.packet.items.length}` : `single:${x.item.medication.id}`))).toEqual([
+      "single:inj",
+      "packet:morning:3",
+      "packet:evening:2",
+    ]);
+  });
+
+  it("counts taken (incl. late) and settles only when every item has a record", () => {
+    const logs = [log("a", "morning", "taken"), log("b", "morning", "late")];
+    let p = groupIntoPackets(checksForDay(meds, logs, day)).find((x) => x.kind === "packet")!;
+    expect(p.kind === "packet" && [p.packet.taken, p.packet.settled]).toEqual([2, false]);
+    p = groupIntoPackets(checksForDay(meds, [...logs, log("c", "morning", "skipped")], day)).find((x) => x.kind === "packet")!;
+    expect(p.kind === "packet" && [p.packet.taken, p.packet.settled]).toEqual([2, true]);
+  });
+
+  it("leaves a single oral med in a slot as a normal row", () => {
+    const g = groupIntoPackets(checksForDay([meds[0]], [], day));
+    expect(g.every((x) => x.kind === "single")).toBe(true);
   });
 });
